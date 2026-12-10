@@ -1400,7 +1400,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
                 tabsManager.currentTab?.let { tab ->
                     if (tab.currentSslState() == fulguris.ssl.SslState.AegisVerified) {
                         // AegisMesh pages are fetched by the app: WebView has no certificate to show.
-                        android.net.Uri.parse(tab.url).host?.lowercase()?.let { host -> fulguris.network.showAegisDialogFor(this@WebBrowserActivity, host) }
+                        fulguris.network.showAegisDialogFor(this@WebBrowserActivity, fulguris.network.AegisMesh.originKey(android.net.Uri.parse(tab.url)))
                     } else {
                         tab.sslCertificate?.let { showSslDialog(it, tab.currentSslState()) }
                     }
@@ -3098,10 +3098,17 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      */
     override fun updateSslState(sslState: SslState) {
         iBindingToolbarContent.addressBarInclude.searchSslStatus.setImageDrawable(createSslDrawableForState(sslState))
+        applySslIconColor(sslState)
 
         if (!searchView.hasFocus()) {
             iBindingToolbarContent.addressBarInclude.searchSslStatus.updateVisibilityForContent()
         }
+    }
+
+    /** AegisMesh-verified keeps its own green tint; the toolbar colour filter would override it. */
+    private fun applySslIconColor(sslState: SslState?) {
+        val v = iBindingToolbarContent.addressBarInclude.searchSslStatus
+        if (sslState == SslState.AegisVerified) v.clearColorFilter() else v.setColorFilter(currentToolBarTextColor)
     }
 
     private fun ImageView.updateVisibilityForContent() {
@@ -4360,7 +4367,7 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         // Change reload icon color
         //setMenuItemColor(R.id.action_reload, currentToolBarTextColor)
         // SSL status icon color
-        iBindingToolbarContent.addressBarInclude.searchSslStatus.setColorFilter(currentToolBarTextColor)
+        applySslIconColor(tabsManager.currentTab?.currentSslState())
         // Toolbar buttons filter
         iBindingToolbarContent.buttonMore.setColorFilter(currentToolBarTextColor)
         iBindingToolbarContent.buttonReload.setColorFilter(currentToolBarTextColor)

@@ -539,7 +539,7 @@ class WebPageClient(
             SslState.Invalid
         } else {
             // This URL has either a valid certificate, no encryption, or is a special internal page
-            if (URLUtil.isHttpsUrl(url) && fulguris.network.AegisMesh.verified[android.net.Uri.parse(url).host?.lowercase() ?: ""]?.optBoolean("ok") == true) {
+            if (URLUtil.isHttpsUrl(url) && fulguris.network.AegisMesh.verified[fulguris.network.AegisMesh.originKey(android.net.Uri.parse(url))]?.optBoolean("ok") == true) {
                 SslState.AegisVerified
             } else if (URLUtil.isHttpsUrl(url)) {
                 SslState.Valid

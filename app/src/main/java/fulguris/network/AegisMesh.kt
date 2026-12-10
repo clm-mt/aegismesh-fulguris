@@ -151,7 +151,13 @@ object AegisMesh {
         false
     }
 
-    private fun verify(ctx: Context, host: String, leaf: X509Certificate, webpki: Boolean): JSONObject {
+    /** Verdict key: "host" for port 443, "host:port" otherwise. */
+    fun originKey(uri: android.net.Uri): String {
+        val h = uri.host?.lowercase() ?: ""
+        return if (uri.port == -1 || uri.port == 443) h else "$h:${uri.port}"
+    }
+
+    private fun verify(ctx: Context, host: String, leaf: X509Certificate, webpki: Boolean, origin: String = host): JSONObject {
         if (!loaded) return JSONObject().put("ok", false).put("error", "verifier missing").put("explain", "The AegisMesh verifier is not installed.")
         val req = JSONObject()
             .put("host", host)
@@ -161,17 +167,17 @@ object AegisMesh {
             .put("store", File(ctx.filesDir, "aegismesh-state.json").absolutePath)
             .put("webpki_ok", webpki)
         val v = JSONObject(synchronized(this) { nativeVerify(req.toString()) })
-        verified[host] = v
+        verified[origin] = v
         if (v.optBoolean("ok")) remember(ctx, host)
         return v
     }
 
     /** TrustManager for one AegisMesh host: the key must verify; the CA is irrelevant. */
-    private class KeyTrust(val ctx: Context, val host: String) : X509TrustManager {
+    private class KeyTrust(val ctx: Context, val host: String, val origin: String = host) : X509TrustManager {
         var verdict: JSONObject? = null
         override fun checkClientTrusted(c: Array<X509Certificate>, a: String) = throw java.security.cert.CertificateException()
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
-            val v = verify(ctx, host, chain[0], webpkiOk(chain, authType, host))
+            val v = verify(ctx, host, chain[0], webpkiOk(chain, authType, host), origin)
             verdict = v
             if (!v.optBoolean("ok")) throw java.security.cert.CertificateException("AegisMesh: ${v.optString("error")}")
         }
@@ -192,14 +198,14 @@ object AegisMesh {
         val url = request.url
         if (!"https".equals(url.scheme, ignoreCase = true)) return null
         val host = url.host?.lowercase() ?: return null
-        if (url.port != -1 && url.port != 443) return null
+        // The identity covers the name on every port: a CA-valid impostor on another port is refused too.
         if (!isAegisHost(ctx, host)) return null
         // WebView does not expose request bodies: refuse rather than send them unverified.
         when (request.method.uppercase()) {
             "GET", "HEAD" -> {}
             else -> return page(host, "Sending forms to AegisMesh sites is not supported by this Android build yet.")
         }
-        val trust = KeyTrust(ctx, host)
+        val trust = KeyTrust(ctx, host, originKey(url))
         return try {
             val c = URL(url.toString()).openConnection() as HttpsURLConnection
             c.sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
@@ -222,7 +228,7 @@ object AegisMesh {
             val reason = c.responseMessage?.ifEmpty { null } ?: if (code < 400) "OK" else "Error"
             WebResourceResponse(mime, charset, code, reason, headers, stream)
         } catch (e: Exception) {
-            val v = trust.verdict ?: verified[host]
+            val v = trust.verdict ?: verified[originKey(url)]
             Timber.w(e, "AegisMesh refused $url")
             page(host, v?.optString("explain")?.ifEmpty { null } ?: "The site could not be reached or verified.")
         }
