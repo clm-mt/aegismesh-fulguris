@@ -1398,7 +1398,12 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         searchView = iBindingToolbarContent.addressBarInclude.search.apply {
             iBindingToolbarContent.addressBarInclude.searchSslStatus.setOnClickListener {
                 tabsManager.currentTab?.let { tab ->
-                    tab.sslCertificate?.let { showSslDialog(it, tab.currentSslState()) }
+                    if (tab.currentSslState() == fulguris.ssl.SslState.AegisVerified) {
+                        // AegisMesh pages are fetched by the app: WebView has no certificate to show.
+                        android.net.Uri.parse(tab.url).host?.lowercase()?.let { host -> fulguris.network.showAegisDialogFor(this@WebBrowserActivity, host) }
+                    } else {
+                        tab.sslCertificate?.let { showSslDialog(it, tab.currentSslState()) }
+                    }
                 }
             }
             iBindingToolbarContent.addressBarInclude.searchSslStatus.updateVisibilityForContent()

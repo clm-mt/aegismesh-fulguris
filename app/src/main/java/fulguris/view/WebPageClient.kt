@@ -255,6 +255,9 @@ class WebPageClient(
             return response
         }
 
+        // AegisMesh sites: the key is checked against the witness-confirmed identity (not the CA); fail closed.
+        fulguris.network.AegisMesh.intercept(request)?.let { return it }
+
         // Ad blocker did not block this request
         // Now try the network engine if one is selected
         val engine = networkEngineManager.getCurrentEngine()
@@ -536,7 +539,9 @@ class WebPageClient(
             SslState.Invalid
         } else {
             // This URL has either a valid certificate, no encryption, or is a special internal page
-            if (URLUtil.isHttpsUrl(url)) {
+            if (URLUtil.isHttpsUrl(url) && fulguris.network.AegisMesh.verified[android.net.Uri.parse(url).host?.lowercase() ?: ""]?.optBoolean("ok") == true) {
+                SslState.AegisVerified
+            } else if (URLUtil.isHttpsUrl(url)) {
                 SslState.Valid
             } else if (url.isSpecialUrl() || !url.isScheme("http") && !url.isScheme("https")) {
                 // Internal pages and non-http(s) schemes (file://, fulguris://, about:…) get no icon

@@ -82,3 +82,4 @@ vendor/bundle
 crowdin.properties
 __pycache__
 .kotlin
+app/src/main/jniLibs/*/libaegisverify.so
