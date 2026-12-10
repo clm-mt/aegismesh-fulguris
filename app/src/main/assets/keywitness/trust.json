@@ -1,0 +1,15 @@
+{
+  "bootstrap": "domain-validated",
+  "log_key": "00010020025bfe4ec70eec1ae28d4c7b7bdc2b2d53d24f4878092f8fdfac2c1b73373a21",
+  "max_checkpoint_age_secs": 120,
+  "max_clock_skew_secs": 60,
+  "origin": "clm.mt/keywitness/log/0",
+  "pins": [],
+  "quorum": 3,
+  "witnesses": [
+    "000100203aa41ef54ce84b213007cd2ec7dc815f87f5d77c24967fe809b44c9751210685",
+    "00010020728205d83b75f768a696d9eaad6a67eab6710c028ac963707b831595bf91fbfc",
+    "00010020a0a5cd009495dd10bc084c06fe2bd43f5b9ca3bccd2f5066de6362953e822cf4",
+    "00010020033c122025034934dadc590b24a8f4d44acdec37e7b3e545bbe3c970eec1199d"
+  ]
+}

@@ -181,8 +181,8 @@ class App : Application(), SharedPreferences.OnSharedPreferenceChangeListener,
         // SL: Use this to debug when launched from another app for instance
         //Debug.waitForDebugger()
         super.onCreate()
-        // AegisMesh: start the bundled certificate-free site verifier (loopback only).
-        fulguris.network.AegisMesh.start(this)
+        // KeyWitness: load the in-process verifier (JNI) and route service workers through it.
+        fulguris.network.KeyWitness.start(this)
         // No need to unregister I suppose cause this is for the life time of the application anyway
         userPreferences.preferences.registerOnSharedPreferenceChangeListener(this)
 

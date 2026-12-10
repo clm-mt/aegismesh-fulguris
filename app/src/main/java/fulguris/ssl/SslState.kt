@@ -16,9 +16,9 @@ sealed class SslState {
     object Valid : SslState()
 
     /**
-     * Verified by AegisMesh (raw public key + witness-confirmed identity, no certificate authority).
+     * Verified by KeyWitness (raw public key + witness-confirmed identity, no certificate authority).
      */
-    object AegisVerified : SslState()
+    object KeyWitnessVerified : SslState()
 
     /**
      * Plain HTTP (no encryption).

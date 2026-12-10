@@ -255,8 +255,8 @@ class WebPageClient(
             return response
         }
 
-        // AegisMesh sites: the key is checked against the witness-confirmed identity (not the CA); fail closed.
-        fulguris.network.AegisMesh.intercept(request)?.let { return it }
+        // KeyWitness sites: the key is checked against the witness-confirmed identity (not the CA); fail closed.
+        fulguris.network.KeyWitness.intercept(request)?.let { return it }
 
         // Ad blocker did not block this request
         // Now try the network engine if one is selected
@@ -539,8 +539,8 @@ class WebPageClient(
             SslState.Invalid
         } else {
             // This URL has either a valid certificate, no encryption, or is a special internal page
-            if (URLUtil.isHttpsUrl(url) && fulguris.network.AegisMesh.verified[fulguris.network.AegisMesh.originKey(android.net.Uri.parse(url))]?.optBoolean("ok") == true) {
-                SslState.AegisVerified
+            if (URLUtil.isHttpsUrl(url) && fulguris.network.KeyWitness.verified[fulguris.network.KeyWitness.originKey(android.net.Uri.parse(url))]?.optBoolean("ok") == true) {
+                SslState.KeyWitnessVerified
             } else if (URLUtil.isHttpsUrl(url)) {
                 SslState.Valid
             } else if (url.isSpecialUrl() || !url.isScheme("http") && !url.isScheme("https")) {

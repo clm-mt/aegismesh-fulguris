@@ -1,17 +1,17 @@
 /*
- * AegisMesh support for Fulguris (CLM Labs research modification).
+ * KeyWitness support for Fulguris (CLM Labs research modification).
  * Licensed under the same terms as the surrounding Fulguris sources.
  *
- * Sites that publish an AegisMesh identity keep their ordinary TLS certificate; this browser
+ * Sites that publish an KeyWitness identity keep their ordinary TLS certificate; this browser
  * additionally requires that the certificate's key is the one the site's identity currently
  * authorises, confirmed by a quorum of independent witnesses. The certificate authority is not
  * relied on: a mis-issued certificate is refused, and a self-signed one that is bound is accepted.
  *
- * - Discovery: `_aegismesh.<host>` DNS TXT record (Android 10+), or a host verified before (sticky).
- * - Proof: the site serves it at /.well-known/aegismesh (witness-signed, so any channel will do).
- * - Decision: the Rust verifier, in-process via JNI (libaegisverify.so). No helper process, no port.
- * - WebView cannot verify keys itself, so requests to AegisMesh hosts are fetched here over a
- *   connection whose key was verified, and handed to WebView. AegisMesh hosts fail closed.
+ * - Discovery: `_keywitness.<host>` DNS TXT record (Android 10+), or a host verified before (sticky).
+ * - Proof: the site serves it at /.well-known/keywitness (witness-signed, so any channel will do).
+ * - Decision: the Rust verifier, in-process via JNI (libkeywitnessverify.so). No helper process, no port.
+ * - WebView cannot verify keys itself, so requests to KeyWitness hosts are fetched here over a
+ *   connection whose key was verified, and handed to WebView. KeyWitness hosts fail closed.
  */
 
 package fulguris.network
@@ -38,7 +38,7 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 
-object AegisMesh {
+object KeyWitness {
 
     /** Latest verdict per host (JSON from the verifier). */
     val verified = ConcurrentHashMap<String, JSONObject>()
@@ -47,7 +47,7 @@ object AegisMesh {
     private var loaded = false
     private val classCache = ConcurrentHashMap<String, Pair<Long, Boolean>>()
     private val proofCache = ConcurrentHashMap<String, Pair<Long, String>>()
-    private const val PREFS = "aegismesh"
+    private const val PREFS = "keywitness"
     private const val KNOWN = "known_hosts"
 
     @JvmStatic
@@ -56,10 +56,10 @@ object AegisMesh {
     fun start(context: Context) {
         appContext = context.applicationContext
         try {
-            System.loadLibrary("aegisverify")
+            System.loadLibrary("keywitnessverify")
             loaded = true
         } catch (e: Throwable) {
-            Timber.e(e, "AegisMesh verifier library missing")
+            Timber.e(e, "KeyWitness verifier library missing")
         }
         // Service workers fetch outside WebViewClient: route them through the same check.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -70,11 +70,11 @@ object AegisMesh {
     }
 
     private fun trustFile(ctx: Context): String {
-        val user = File(ctx.filesDir, "aegismesh-trust.json")
-        val bundled = File(ctx.filesDir, "aegismesh-trust-bundled.json")
+        val user = File(ctx.filesDir, "keywitness-trust.json")
+        val bundled = File(ctx.filesDir, "keywitness-trust-bundled.json")
         if (user.exists()) return user.absolutePath
         if (!bundled.exists() || bundled.lastModified() < ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime) {
-            ctx.assets.open("aegismesh/trust.json").use { i -> bundled.outputStream().use { i.copyTo(it) } }
+            ctx.assets.open("keywitness/trust.json").use { i -> bundled.outputStream().use { i.copyTo(it) } }
         }
         return bundled.absolutePath
     }
@@ -90,7 +90,7 @@ object AegisMesh {
     /** Minimal DNS TXT lookup through the system resolver (honours Private DNS). */
     private fun hasTxt(host: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-        val name = "_aegismesh.$host"
+        val name = "_keywitness.$host"
         var answer: ByteArray? = null
         val done = CountDownLatch(1)
         val exec = Executors.newSingleThreadExecutor()
@@ -106,10 +106,10 @@ object AegisMesh {
         }
         // The TXT payload is plain ASCII; finding the version tag in the answer is sufficient here:
         // this only decides whether to verify, the verifier makes the security decision.
-        return answer?.let { String(it, Charsets.ISO_8859_1).contains("aegismesh1 id=") } ?: false
+        return answer?.let { String(it, Charsets.ISO_8859_1).contains("keywitness1 id=") } ?: false
     }
 
-    fun isAegisHost(ctx: Context, host: String): Boolean {
+    fun isKeyWitnessHost(ctx: Context, host: String): Boolean {
         if (known(ctx).contains(host)) return true
         classCache[host]?.let { (at, v) -> if (System.currentTimeMillis() - at < 5 * 60_000) return v }
         val v = try { hasTxt(host) } catch (e: Exception) { false }
@@ -126,7 +126,7 @@ object AegisMesh {
 
     private fun fetchProof(host: String): String {
         proofCache[host]?.let { (at, b) -> if (System.currentTimeMillis() - at < 20_000) return b }
-        val c = URL("https://$host/.well-known/aegismesh").openConnection() as HttpsURLConnection
+        val c = URL("https://$host/.well-known/keywitness").openConnection() as HttpsURLConnection
         c.sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf(anyCert), null) }.socketFactory
         c.setHostnameVerifier { _, _ -> true }
         c.connectTimeout = 5000
@@ -158,13 +158,13 @@ object AegisMesh {
     }
 
     private fun verify(ctx: Context, host: String, leaf: X509Certificate, webpki: Boolean, origin: String = host): JSONObject {
-        if (!loaded) return JSONObject().put("ok", false).put("error", "verifier missing").put("explain", "The AegisMesh verifier is not installed.")
+        if (!loaded) return JSONObject().put("ok", false).put("error", "verifier missing").put("explain", "The KeyWitness verifier is not installed.")
         val req = JSONObject()
             .put("host", host)
             .put("cert", Base64.getEncoder().encodeToString(leaf.encoded))
             .put("evidence", try { fetchProof(host) } catch (e: Exception) { "" })
             .put("trust", trustFile(ctx))
-            .put("store", File(ctx.filesDir, "aegismesh-state.json").absolutePath)
+            .put("store", File(ctx.filesDir, "keywitness-state.json").absolutePath)
             .put("webpki_ok", webpki)
         val v = JSONObject(synchronized(this) { nativeVerify(req.toString()) })
         verified[origin] = v
@@ -172,14 +172,14 @@ object AegisMesh {
         return v
     }
 
-    /** TrustManager for one AegisMesh host: the key must verify; the CA is irrelevant. */
+    /** TrustManager for one KeyWitness host: the key must verify; the CA is irrelevant. */
     private class KeyTrust(val ctx: Context, val host: String, val origin: String = host) : X509TrustManager {
         var verdict: JSONObject? = null
         override fun checkClientTrusted(c: Array<X509Certificate>, a: String) = throw java.security.cert.CertificateException()
         override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
             val v = verify(ctx, host, chain[0], webpkiOk(chain, authType, host), origin)
             verdict = v
-            if (!v.optBoolean("ok")) throw java.security.cert.CertificateException("AegisMesh: ${v.optString("error")}")
+            if (!v.optBoolean("ok")) throw java.security.cert.CertificateException("KeyWitness: ${v.optString("error")}")
         }
         override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
     }
@@ -188,28 +188,28 @@ object AegisMesh {
         val h = host.replace("<", "")
         val html = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
             "<body style='font:16px system-ui;margin:2rem'><h2 style='color:#b00020'>$h could not be verified</h2><p>" +
-            why.replace("<", "") + "</p><p>This site uses AegisMesh. It is never loaded without verification.</p>"
+            why.replace("<", "") + "</p><p>This site uses KeyWitness. It is never loaded without verification.</p>"
         return WebResourceResponse("text/html", "utf-8", 502, "Not verified", mapOf(), ByteArrayInputStream(html.toByteArray()))
     }
 
-    /** A response for AegisMesh hosts (verified content or a refusal page), or null for every other site. */
+    /** A response for KeyWitness hosts (verified content or a refusal page), or null for every other site. */
     fun intercept(request: WebResourceRequest): WebResourceResponse? {
         val ctx = appContext ?: return null
         val url = request.url
         if (!"https".equals(url.scheme, ignoreCase = true)) return null
         val host = url.host?.lowercase() ?: return null
         // The identity covers the name on every port: a CA-valid impostor on another port is refused too.
-        if (!isAegisHost(ctx, host)) return null
+        if (!isKeyWitnessHost(ctx, host)) return null
         // WebView does not expose request bodies: refuse rather than send them unverified.
         when (request.method.uppercase()) {
             "GET", "HEAD" -> {}
-            else -> return page(host, "Sending forms to AegisMesh sites is not supported by this Android build yet.")
+            else -> return page(host, "Sending forms to KeyWitness sites is not supported by this Android build yet.")
         }
         val trust = KeyTrust(ctx, host, originKey(url))
         return try {
             val c = URL(url.toString()).openConnection() as HttpsURLConnection
             c.sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
-            // Name binding is part of the AegisMesh check (the key must be authorised for this host).
+            // Name binding is part of the KeyWitness check (the key must be authorised for this host).
             c.setHostnameVerifier { h, _ -> h.equals(host, ignoreCase = true) && trust.verdict?.optBoolean("ok") == true }
             c.requestMethod = request.method
             c.instanceFollowRedirects = false
@@ -229,17 +229,17 @@ object AegisMesh {
             WebResourceResponse(mime, charset, code, reason, headers, stream)
         } catch (e: Exception) {
             val v = trust.verdict ?: verified[originKey(url)]
-            Timber.w(e, "AegisMesh refused $url")
+            Timber.w(e, "KeyWitness refused $url")
             page(host, v?.optString("explain")?.ifEmpty { null } ?: "The site could not be reached or verified.")
         }
     }
 }
 
-/** Lock-icon dialog for an AegisMesh-verified page: what was checked, and that no CA was used. */
-fun showAegisDialogFor(activity: android.app.Activity, host: String) = activity.showAegisDialog(host)
+/** Lock-icon dialog for an KeyWitness-verified page: what was checked, and that no CA was used. */
+fun showKeyWitnessDialogFor(activity: android.app.Activity, host: String) = activity.showKeyWitnessDialog(host)
 
-fun android.app.Activity.showAegisDialog(host: String) {
-    val v = AegisMesh.verified[host] ?: return
+fun android.app.Activity.showKeyWitnessDialog(host: String) {
+    val v = KeyWitness.verified[host] ?: return
     val basis = when (v.optString("trust_basis")) {
         "first-contact" -> "first visit: identity confirmed by the witnesses AND the ordinary certificate system"
         "learned" -> "remembered identity (the certificate authority is not consulted)"
@@ -260,7 +260,7 @@ fun android.app.Activity.showAegisDialog(host: String) {
         "Refused: ${v.optString("explain")}\n(${v.optString("error")})"
     }
     android.app.AlertDialog.Builder(this)
-        .setTitle(if (v.optBoolean("ok")) "AegisMesh verified: $host" else "AegisMesh refused: $host")
+        .setTitle(if (v.optBoolean("ok")) "KeyWitness verified: $host" else "KeyWitness refused: $host")
         .setMessage(msg)
         .setPositiveButton(android.R.string.ok, null)
         .show()

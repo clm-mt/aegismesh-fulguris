@@ -5,5 +5,5 @@
         distinguishable from a developer's own build (shown as "Fulguris Agent" in the
         launcher instead of "Fulguris").
     -->
-    <string name="app_name">Fulguris Agent</string>
+    <string name="app_name">KeyWitness Browser</string>
 </resources>

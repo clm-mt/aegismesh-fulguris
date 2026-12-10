@@ -1398,9 +1398,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         searchView = iBindingToolbarContent.addressBarInclude.search.apply {
             iBindingToolbarContent.addressBarInclude.searchSslStatus.setOnClickListener {
                 tabsManager.currentTab?.let { tab ->
-                    if (tab.currentSslState() == fulguris.ssl.SslState.AegisVerified) {
-                        // AegisMesh pages are fetched by the app: WebView has no certificate to show.
-                        fulguris.network.showAegisDialogFor(this@WebBrowserActivity, fulguris.network.AegisMesh.originKey(android.net.Uri.parse(tab.url)))
+                    if (tab.currentSslState() == fulguris.ssl.SslState.KeyWitnessVerified) {
+                        // KeyWitness pages are fetched by the app: WebView has no certificate to show.
+                        fulguris.network.showKeyWitnessDialogFor(this@WebBrowserActivity, fulguris.network.KeyWitness.originKey(android.net.Uri.parse(tab.url)))
                     } else {
                         tab.sslCertificate?.let { showSslDialog(it, tab.currentSslState()) }
                     }
@@ -3105,10 +3105,10 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
         }
     }
 
-    /** AegisMesh-verified keeps its own green tint; the toolbar colour filter would override it. */
+    /** KeyWitness-verified keeps its own green tint; the toolbar colour filter would override it. */
     private fun applySslIconColor(sslState: SslState?) {
         val v = iBindingToolbarContent.addressBarInclude.searchSslStatus
-        if (sslState == SslState.AegisVerified) v.clearColorFilter() else v.setColorFilter(currentToolBarTextColor)
+        if (sslState == SslState.KeyWitnessVerified) v.clearColorFilter() else v.setColorFilter(currentToolBarTextColor)
     }
 
     private fun ImageView.updateVisibilityForContent() {

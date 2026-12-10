@@ -14,7 +14,7 @@ fun Context.createSslDrawableForState(sslState: SslState): Drawable? = when (ssl
     is SslState.Valid -> {
         ContextCompat.getDrawable(this, R.drawable.ic_encrypted_outline)
     }
-    is SslState.AegisVerified -> {
+    is SslState.KeyWitnessVerified -> {
         ContextCompat.getDrawable(this, R.drawable.ic_encrypted_outline)?.mutate()?.apply { setTint(0xFF0B7A55.toInt()) }
     }
     is SslState.Insecure -> {
@@ -33,7 +33,7 @@ fun Context.createSslDrawableForState(sslState: SslState): Drawable? = when (ssl
 fun getSslIconRes(sslState: SslState): Int = when (sslState) {
     is SslState.None -> 0
     is SslState.Valid -> R.drawable.ic_encrypted_outline
-    is SslState.AegisVerified -> R.drawable.ic_encrypted_outline
+    is SslState.KeyWitnessVerified -> R.drawable.ic_encrypted_outline
     is SslState.Insecure -> R.drawable.ic_encrypted_off_outline
     is SslState.Invalid -> R.drawable.ic_encrypted_off_outline
 }
